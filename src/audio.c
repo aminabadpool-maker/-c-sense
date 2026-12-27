@@ -49,3 +49,37 @@ double sense_audio_rms_i16(const int16_t *samples, size_t count) {
     }
     return sqrt(acc / (double)count);
 }
+
+size_t sense_audio_frame_count(size_t count, size_t frame_len, size_t hop_len) {
+    if (count == 0 || frame_len == 0 || hop_len == 0 || count < frame_len) {
+        return 0;
+    }
+    return 1 + (count - frame_len) / hop_len;
+}
+
+int sense_audio_frame_energy_i16(const int16_t *samples,
+                                   size_t count,
+                                   size_t frame_len,
+                                   size_t hop_len,
+                                   double *energies,
+                                   size_t max_frames,
+                                   size_t *out_frames) {
+    if (!samples || !energies || !out_frames) {
+        return -1;
+    }
+    size_t frames = sense_audio_frame_count(count, frame_len, hop_len);
+    if (frames == 0 || frames > max_frames) {
+        return -1;
+    }
+    for (size_t f = 0; f < frames; f++) {
+        size_t start = f * hop_len;
+        double acc = 0.0;
+        for (size_t i = 0; i < frame_len; i++) {
+            double s = (double)samples[start + i] / 32768.0;
+            acc += s * s;
+        }
+        energies[f] = acc / (double)frame_len;
+    }
+    *out_frames = frames;
+    return 0;
+}
