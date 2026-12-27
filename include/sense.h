@@ -17,6 +17,18 @@ typedef struct {
     uint32_t data_bytes;
 } sense_wav_info_t;
 
+typedef struct {
+    double pgm_mean;
+    double edge_mean;
+    uint64_t edge_on;
+    uint32_t wav_sample_rate;
+    uint16_t wav_channels;
+    uint16_t wav_bits_per_sample;
+    double audio_rms;
+    size_t frame_count;
+    const double *frame_energies;
+} sense_features_t;
+
 int sense_pgm_alloc(sense_pgm_t *img, int width, int height);
 void sense_pgm_free(sense_pgm_t *img);
 double sense_pgm_mean(const sense_pgm_t *img);
@@ -40,5 +52,8 @@ int sense_audio_frame_energy_i16(const int16_t *samples,
                                    double *energies,
                                    size_t max_frames,
                                    size_t *out_frames);
+
+int sense_features_write_csv(const char *path, const sense_features_t *feat);
+int sense_features_write_json(const char *path, const sense_features_t *feat);
 
 #endif

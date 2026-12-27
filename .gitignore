@@ -6,3 +6,5 @@ sense_asan
 *.pgm
 *.wav
 *.log
+sense_features.csv
+sense_features.json

@@ -107,7 +107,25 @@ int main(void) {
         return 1;
     }
 
-    printf("pgm_mean=%.4f edge_mean=%.4f edge_on=%llu h0=%llu h220=%llu wav_hz=%u rms=%.4f frames=%zu\n",
+    sense_features_t feat = {
+        .pgm_mean = mean,
+        .edge_mean = edge_mean,
+        .edge_on = edge_on,
+        .wav_sample_rate = wav.sample_rate,
+        .wav_channels = wav.channels,
+        .wav_bits_per_sample = wav.bits_per_sample,
+        .audio_rms = rms,
+        .frame_count = n_frames,
+        .frame_energies = energies
+    };
+
+    if (sense_features_write_csv("sense_features.csv", &feat) != 0 ||
+        sense_features_write_json("sense_features.json", &feat) != 0) {
+        fprintf(stderr, "export failed\n");
+        return 1;
+    }
+
+    printf("pgm_mean=%.4f edge_mean=%.4f edge_on=%llu h0=%llu h220=%llu wav_hz=%u rms=%.4f frames=%zu exported=csv,json\n",
            mean, edge_mean,
            (unsigned long long)edge_on,
            (unsigned long long)hist[0],

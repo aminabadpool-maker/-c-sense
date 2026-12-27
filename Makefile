@@ -2,7 +2,7 @@ CC ?= gcc
 CFLAGS := -std=c11 -O3 -Wall -Wextra -Werror -Iinclude
 LDFLAGS := -lm
 
-SRCS := src/main.c src/vision.c src/audio.c
+SRCS := src/main.c src/vision.c src/audio.c src/export.c
 OBJS := $(SRCS:.c=.o)
 TARGET := sense
 
