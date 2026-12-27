@@ -27,6 +27,8 @@ int sense_pgm_convolve3x3(const sense_pgm_t *src,
                            const int kernel[9],
                            double divisor);
 int sense_pgm_sobel_magnitude(const sense_pgm_t *src, sense_pgm_t *dst);
+int sense_pgm_threshold(const sense_pgm_t *src, sense_pgm_t *dst, uint8_t thresh);
+int sense_pgm_histogram(const sense_pgm_t *img, uint64_t hist[256]);
 
 int sense_wav_parse_header(const uint8_t *hdr, size_t len, sense_wav_info_t *out);
 double sense_audio_rms_i16(const int16_t *samples, size_t count);

@@ -219,3 +219,39 @@ int sense_pgm_sobel_magnitude(const sense_pgm_t *src, sense_pgm_t *dst) {
     *dst = tmp;
     return 0;
 }
+
+int sense_pgm_threshold(const sense_pgm_t *src, sense_pgm_t *dst, uint8_t thresh) {
+    if (!src || !dst || !src->data || src->width <= 0 || src->height <= 0) {
+        return -1;
+    }
+    if (src == dst) {
+        return -1;
+    }
+
+    sense_pgm_t tmp = {0};
+    if (sense_pgm_alloc(&tmp, src->width, src->height) != 0) {
+        return -1;
+    }
+
+    size_t total = (size_t)src->width * (size_t)src->height;
+    for (size_t i = 0; i < total; i++) {
+        tmp.data[i] = (src->data[i] >= thresh) ? 255u : 0u;
+    }
+
+    sense_pgm_free(dst);
+    *dst = tmp;
+    return 0;
+}
+
+int sense_pgm_histogram(const sense_pgm_t *img, uint64_t hist[256]) {
+    if (!img || !hist || !img->data || img->width <= 0 || img->height <= 0) {
+        return -1;
+    }
+
+    memset(hist, 0, sizeof(uint64_t) * 256u);
+    size_t total = (size_t)img->width * (size_t)img->height;
+    for (size_t i = 0; i < total; i++) {
+        hist[img->data[i]]++;
+    }
+    return 0;
+}

@@ -28,6 +28,13 @@ int main(void) {
     }
     double mean = sense_pgm_mean(&loaded);
 
+    uint64_t hist[256] = {0};
+    if (sense_pgm_histogram(&loaded, hist) != 0) {
+        sense_pgm_free(&loaded);
+        fprintf(stderr, "histogram failed\n");
+        return 1;
+    }
+
     static const int box3x3[9] = {
         1, 1, 1,
         1, 1, 1,
@@ -49,6 +56,24 @@ int main(void) {
     }
     double edge_mean = sense_pgm_mean(&edges);
 
+    sense_pgm_t edge_mask = {0};
+    if (sense_pgm_threshold(&edges, &edge_mask, 128) != 0) {
+        sense_pgm_free(&edges);
+        sense_pgm_free(&blurred);
+        sense_pgm_free(&loaded);
+        fprintf(stderr, "threshold failed\n");
+        return 1;
+    }
+
+    uint64_t edge_on = 0;
+    size_t total_px = (size_t)edge_mask.width * (size_t)edge_mask.height;
+    for (size_t i = 0; i < total_px; i++) {
+        if (edge_mask.data[i] == 255u) {
+            edge_on++;
+        }
+    }
+
+    sense_pgm_free(&edge_mask);
     sense_pgm_free(&edges);
     sense_pgm_free(&blurred);
     sense_pgm_free(&loaded);
@@ -82,7 +107,11 @@ int main(void) {
         return 1;
     }
 
-    printf("pgm_mean=%.4f edge_mean=%.4f wav_hz=%u rms=%.4f frames=%zu\n",
-           mean, edge_mean, wav.sample_rate, rms, n_frames);
+    printf("pgm_mean=%.4f edge_mean=%.4f edge_on=%llu h0=%llu h220=%llu wav_hz=%u rms=%.4f frames=%zu\n",
+           mean, edge_mean,
+           (unsigned long long)edge_on,
+           (unsigned long long)hist[0],
+           (unsigned long long)hist[220],
+           wav.sample_rate, rms, n_frames);
     return 0;
 }
