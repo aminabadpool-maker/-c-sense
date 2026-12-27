@@ -25,5 +25,13 @@ int sense_pgm_read_p5(const char *path, sense_pgm_t *img);
 
 int sense_wav_parse_header(const uint8_t *hdr, size_t len, sense_wav_info_t *out);
 double sense_audio_rms_i16(const int16_t *samples, size_t count);
+size_t sense_audio_frame_count(size_t count, size_t frame_len, size_t hop_len);
+int sense_audio_frame_energy_i16(const int16_t *samples,
+                                   size_t count,
+                                   size_t frame_len,
+                                   size_t hop_len,
+                                   double *energies,
+                                   size_t max_frames,
+                                   size_t *out_frames);
 
 #endif
