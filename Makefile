@@ -6,7 +6,7 @@ SRCS := src/main.c src/vision.c src/audio.c src/export.c
 OBJS := $(SRCS:.c=.o)
 TARGET := sense
 
-.PHONY: all test asan clean
+.PHONY: integration-test all test asan clean
 
 all: $(TARGET)
 
@@ -25,3 +25,11 @@ asan:
 
 clean:
 	rm -f $(OBJS) $(TARGET) sense_asan
+
+integration-test: all
+	@BIN=""; \
+	for c in ./sense ./build/sense ./bin/sense; do \
+		if [ -x "$$c" ]; then BIN="$$c"; break; fi; \
+	done; \
+	if [ -z "$$BIN" ]; then echo "error: sense binary not found" >&2; exit 1; fi; \
+	bash tests/integration_cli.sh "$$BIN"
