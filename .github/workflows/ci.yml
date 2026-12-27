@@ -15,6 +15,20 @@ jobs:
         run: |
           make
           make test
+      - name: Run CLI integration test
+        run: |
+          BIN=""
+          for candidate in ./sense ./build/sense ./bin/sense; do
+            if [ -x "$candidate" ]; then
+              BIN="$candidate"
+              break
+            fi
+          done
+          if [ -z "$BIN" ]; then
+            cc -std=c11 -O3 -Wall -Wextra -Werror -Iinclude src/main.c src/vision.c src/audio.c src/export.c -o sense -lm
+            BIN="./sense"
+          fi
+          bash tests/integration_cli.sh "$BIN"
       - name: Build and run ASan/UBSan
         run: |
           make asan
