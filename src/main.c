@@ -9,7 +9,11 @@ int main(void) {
         fprintf(stderr, "alloc failed\n");
         return 1;
     }
-    frame.data[0] = 200;
+    for (int y = 0; y < frame.height; y++) {
+        for (int x = 4; x < frame.width; x++) {
+            frame.data[(size_t)y * (size_t)frame.width + (size_t)x] = 220;
+        }
+    }
     if (sense_pgm_write_p5("test_frame.pgm", &frame) != 0) {
         sense_pgm_free(&frame);
         fprintf(stderr, "pgm write failed\n");
@@ -23,6 +27,30 @@ int main(void) {
         return 1;
     }
     double mean = sense_pgm_mean(&loaded);
+
+    static const int box3x3[9] = {
+        1, 1, 1,
+        1, 1, 1,
+        1, 1, 1
+    };
+    sense_pgm_t blurred = {0};
+    if (sense_pgm_convolve3x3(&loaded, &blurred, box3x3, 9.0) != 0) {
+        sense_pgm_free(&loaded);
+        fprintf(stderr, "convolve failed\n");
+        return 1;
+    }
+
+    sense_pgm_t edges = {0};
+    if (sense_pgm_sobel_magnitude(&loaded, &edges) != 0) {
+        sense_pgm_free(&blurred);
+        sense_pgm_free(&loaded);
+        fprintf(stderr, "sobel failed\n");
+        return 1;
+    }
+    double edge_mean = sense_pgm_mean(&edges);
+
+    sense_pgm_free(&edges);
+    sense_pgm_free(&blurred);
     sense_pgm_free(&loaded);
 
     uint8_t wav_hdr[44] = {0};
@@ -54,7 +82,7 @@ int main(void) {
         return 1;
     }
 
-    printf("pgm_mean=%.4f wav_hz=%u rms=%.4f frames=%zu e0=%.6f e1=%.6f e2=%.6f\n",
-           mean, wav.sample_rate, rms, n_frames, energies[0], energies[1], energies[2]);
+    printf("pgm_mean=%.4f edge_mean=%.4f wav_hz=%u rms=%.4f frames=%zu\n",
+           mean, edge_mean, wav.sample_rate, rms, n_frames);
     return 0;
 }

@@ -1,8 +1,29 @@
 #include "sense.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+static int clamp_int(int v, int lo, int hi) {
+    if (v < lo) {
+        return lo;
+    }
+    if (v > hi) {
+        return hi;
+    }
+    return v;
+}
+
+static uint8_t clamp_u8_double(double v) {
+    if (v <= 0.0) {
+        return 0;
+    }
+    if (v >= 255.0) {
+        return 255;
+    }
+    return (uint8_t)(v + 0.5);
+}
 
 int sense_pgm_alloc(sense_pgm_t *img, int width, int height) {
     if (!img || width <= 0 || height <= 0) {
@@ -107,5 +128,94 @@ int sense_pgm_read_p5(const char *path, sense_pgm_t *img) {
     fclose(fp);
     sense_pgm_free(img);
     *img = tmp;
+    return 0;
+}
+
+int sense_pgm_convolve3x3(const sense_pgm_t *src,
+                           sense_pgm_t *dst,
+                           const int kernel[9],
+                           double divisor) {
+    if (!src || !dst || !kernel || !src->data || src->width <= 0 || src->height <= 0) {
+        return -1;
+    }
+    if (src == dst) {
+        return -1;
+    }
+    double div = (fabs(divisor) < 1e-12) ? 1.0 : divisor;
+
+    sense_pgm_t tmp = {0};
+    if (sense_pgm_alloc(&tmp, src->width, src->height) != 0) {
+        return -1;
+    }
+
+    int w = src->width;
+    int h = src->height;
+    for (int y = 0; y < h; y++) {
+        for (int x = 0; x < w; x++) {
+            int64_t acc = 0;
+            for (int ky = -1; ky <= 1; ky++) {
+                int sy = clamp_int(y + ky, 0, h - 1);
+                for (int kx = -1; kx <= 1; kx++) {
+                    int sx = clamp_int(x + kx, 0, w - 1);
+                    int k = kernel[(ky + 1) * 3 + (kx + 1)];
+                    acc += (int64_t)src->data[(size_t)sy * (size_t)w + (size_t)sx] * (int64_t)k;
+                }
+            }
+            tmp.data[(size_t)y * (size_t)w + (size_t)x] = clamp_u8_double((double)acc / div);
+        }
+    }
+
+    sense_pgm_free(dst);
+    *dst = tmp;
+    return 0;
+}
+
+int sense_pgm_sobel_magnitude(const sense_pgm_t *src, sense_pgm_t *dst) {
+    if (!src || !dst || !src->data || src->width <= 0 || src->height <= 0) {
+        return -1;
+    }
+    if (src == dst) {
+        return -1;
+    }
+
+    static const int kx[9] = {
+        -1, 0, 1,
+        -2, 0, 2,
+        -1, 0, 1
+    };
+    static const int ky[9] = {
+        -1, -2, -1,
+         0,  0,  0,
+         1,  2,  1
+    };
+
+    sense_pgm_t tmp = {0};
+    if (sense_pgm_alloc(&tmp, src->width, src->height) != 0) {
+        return -1;
+    }
+
+    int w = src->width;
+    int h = src->height;
+    for (int y = 0; y < h; y++) {
+        for (int x = 0; x < w; x++) {
+            int64_t gx = 0;
+            int64_t gy = 0;
+            for (int j = -1; j <= 1; j++) {
+                int sy = clamp_int(y + j, 0, h - 1);
+                for (int i = -1; i <= 1; i++) {
+                    int sx = clamp_int(x + i, 0, w - 1);
+                    int64_t p = (int64_t)src->data[(size_t)sy * (size_t)w + (size_t)sx];
+                    size_t idx = (size_t)((j + 1) * 3 + (i + 1));
+                    gx += p * (int64_t)kx[idx];
+                    gy += p * (int64_t)ky[idx];
+                }
+            }
+            double mag = hypot((double)gx, (double)gy);
+            tmp.data[(size_t)y * (size_t)w + (size_t)x] = clamp_u8_double(mag);
+        }
+    }
+
+    sense_pgm_free(dst);
+    *dst = tmp;
     return 0;
 }

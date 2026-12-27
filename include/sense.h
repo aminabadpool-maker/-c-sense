@@ -22,6 +22,11 @@ void sense_pgm_free(sense_pgm_t *img);
 double sense_pgm_mean(const sense_pgm_t *img);
 int sense_pgm_write_p5(const char *path, const sense_pgm_t *img);
 int sense_pgm_read_p5(const char *path, sense_pgm_t *img);
+int sense_pgm_convolve3x3(const sense_pgm_t *src,
+                           sense_pgm_t *dst,
+                           const int kernel[9],
+                           double divisor);
+int sense_pgm_sobel_magnitude(const sense_pgm_t *src, sense_pgm_t *dst);
 
 int sense_wav_parse_header(const uint8_t *hdr, size_t len, sense_wav_info_t *out);
 double sense_audio_rms_i16(const int16_t *samples, size_t count);
