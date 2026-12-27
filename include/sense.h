@@ -26,6 +26,7 @@ typedef struct {
     uint16_t wav_bits_per_sample;
     double audio_rms;
     size_t frame_count;
+    size_t vad_active_frames;
     const double *frame_energies;
 } sense_features_t;
 
@@ -52,6 +53,11 @@ int sense_audio_frame_energy_i16(const int16_t *samples,
                                    double *energies,
                                    size_t max_frames,
                                    size_t *out_frames);
+int sense_audio_vad_energy(const double *energies,
+                           size_t frame_count,
+                           double threshold,
+                           uint8_t *vad_mask,
+                           size_t *out_active_frames);
 
 int sense_features_write_csv(const char *path, const sense_features_t *feat);
 int sense_features_write_json(const char *path, const sense_features_t *feat);

@@ -83,3 +83,23 @@ int sense_audio_frame_energy_i16(const int16_t *samples,
     *out_frames = frames;
     return 0;
 }
+
+int sense_audio_vad_energy(const double *energies,
+                           size_t frame_count,
+                           double threshold,
+                           uint8_t *vad_mask,
+                           size_t *out_active_frames) {
+    if (!energies || !vad_mask || !out_active_frames || frame_count == 0) {
+        return -1;
+    }
+    size_t active = 0;
+    for (size_t i = 0; i < frame_count; i++) {
+        uint8_t is_active = (energies[i] >= threshold) ? 1u : 0u;
+        vad_mask[i] = is_active;
+        if (is_active) {
+            active++;
+        }
+    }
+    *out_active_frames = active;
+    return 0;
+}

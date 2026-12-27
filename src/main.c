@@ -107,6 +107,13 @@ int main(void) {
         return 1;
     }
 
+    uint8_t vad_mask[4] = {0};
+    size_t vad_active = 0;
+    if (sense_audio_vad_energy(energies, n_frames, 0.005, vad_mask, &vad_active) != 0) {
+        fprintf(stderr, "vad failed\n");
+        return 1;
+    }
+
     sense_features_t feat = {
         .pgm_mean = mean,
         .edge_mean = edge_mean,
@@ -116,6 +123,7 @@ int main(void) {
         .wav_bits_per_sample = wav.bits_per_sample,
         .audio_rms = rms,
         .frame_count = n_frames,
+        .vad_active_frames = vad_active,
         .frame_energies = energies
     };
 
@@ -125,11 +133,9 @@ int main(void) {
         return 1;
     }
 
-    printf("pgm_mean=%.4f edge_mean=%.4f edge_on=%llu h0=%llu h220=%llu wav_hz=%u rms=%.4f frames=%zu exported=csv,json\n",
+    printf("pgm_mean=%.4f edge_mean=%.4f edge_on=%llu wav_hz=%u rms=%.4f frames=%zu vad_active=%zu\n",
            mean, edge_mean,
            (unsigned long long)edge_on,
-           (unsigned long long)hist[0],
-           (unsigned long long)hist[220],
-           wav.sample_rate, rms, n_frames);
+           wav.sample_rate, rms, n_frames, vad_active);
     return 0;
 }

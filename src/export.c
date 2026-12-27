@@ -12,12 +12,12 @@ int sense_features_write_csv(const char *path, const sense_features_t *feat) {
     }
 
     if (fprintf(fp,
-                "pgm_mean,edge_mean,edge_on,wav_sample_rate,wav_channels,wav_bits_per_sample,audio_rms,frame_count,frame_energies\n") < 0) {
+                "pgm_mean,edge_mean,edge_on,wav_sample_rate,wav_channels,wav_bits_per_sample,audio_rms,frame_count,vad_active_frames,frame_energies\n") < 0) {
         fclose(fp);
         return -1;
     }
 
-    if (fprintf(fp, "%.6f,%.6f,%llu,%u,%u,%u,%.6f,%zu,\"",
+    if (fprintf(fp, "%.6f,%.6f,%llu,%u,%u,%u,%.6f,%zu,%zu,\"",
                 feat->pgm_mean,
                 feat->edge_mean,
                 (unsigned long long)feat->edge_on,
@@ -25,7 +25,8 @@ int sense_features_write_csv(const char *path, const sense_features_t *feat) {
                 (unsigned)feat->wav_channels,
                 (unsigned)feat->wav_bits_per_sample,
                 feat->audio_rms,
-                feat->frame_count) < 0) {
+                feat->frame_count,
+                feat->vad_active_frames) < 0) {
         fclose(fp);
         return -1;
     }
@@ -76,6 +77,7 @@ int sense_features_write_json(const char *path, const sense_features_t *feat) {
                 "    \"bits_per_sample\": %u,\n"
                 "    \"rms\": %.6f,\n"
                 "    \"frame_count\": %zu,\n"
+                "    \"vad_active_frames\": %zu,\n"
                 "    \"frame_energies\": [",
                 feat->pgm_mean,
                 feat->edge_mean,
@@ -84,7 +86,8 @@ int sense_features_write_json(const char *path, const sense_features_t *feat) {
                 (unsigned)feat->wav_channels,
                 (unsigned)feat->wav_bits_per_sample,
                 feat->audio_rms,
-                feat->frame_count) < 0) {
+                feat->frame_count,
+                feat->vad_active_frames) < 0) {
         fclose(fp);
         return -1;
     }
