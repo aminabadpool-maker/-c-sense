@@ -1,33 +1,180 @@
 #include "sense.h"
 
+#include <errno.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
-int main(void) {
-    sense_pgm_t frame = {0};
-    if (sense_pgm_alloc(&frame, 8, 8) != 0) {
-        fprintf(stderr, "alloc failed\n");
-        return 1;
+typedef struct {
+    const char *pgm_path;
+    const char *wav_path;
+    const char *csv_path;
+    const char *json_path;
+    uint8_t edge_thresh;
+    double vad_thresh;
+    size_t frame_len;
+    size_t hop_len;
+} cli_opts_t;
+
+static void print_usage(const char *prog) {
+    fprintf(stderr,
+            "Usage: %s [--pgm file.pgm] [--wav file.wav] [--csv out.csv] [--json out.json]\n"
+            "          [--thresh 0..255] [--vad-thresh double] [--frame-len N] [--hop-len N]\n",
+            prog);
+}
+
+static int parse_size_arg(const char *s, size_t *out) {
+    if (!s || !*s || !out) {
+        return -1;
     }
-    for (int y = 0; y < frame.height; y++) {
-        for (int x = 4; x < frame.width; x++) {
-            frame.data[(size_t)y * (size_t)frame.width + (size_t)x] = 220;
+    errno = 0;
+    char *end = NULL;
+    unsigned long long v = strtoull(s, &end, 10);
+    if (errno != 0 || end == s || *end != '\0' || v == 0) {
+        return -1;
+    }
+    *out = (size_t)v;
+    return 0;
+}
+
+static int parse_cli(int argc, char **argv, cli_opts_t *opts) {
+    opts->pgm_path = NULL;
+    opts->wav_path = NULL;
+    opts->csv_path = "sense_features.csv";
+    opts->json_path = "sense_features.json";
+    opts->edge_thresh = 128;
+    opts->vad_thresh = 0.005;
+    opts->frame_len = 4;
+    opts->hop_len = 2;
+
+    for (int i = 1; i < argc; i++) {
+        const char *arg = argv[i];
+        if (strcmp(arg, "--help") == 0 || strcmp(arg, "-h") == 0) {
+            print_usage(argv[0]);
+            return 1;
+        } else if (strcmp(arg, "--pgm") == 0 && i + 1 < argc) {
+            opts->pgm_path = argv[++i];
+        } else if (strcmp(arg, "--wav") == 0 && i + 1 < argc) {
+            opts->wav_path = argv[++i];
+        } else if (strcmp(arg, "--csv") == 0 && i + 1 < argc) {
+            opts->csv_path = argv[++i];
+        } else if (strcmp(arg, "--json") == 0 && i + 1 < argc) {
+            opts->json_path = argv[++i];
+        } else if (strcmp(arg, "--thresh") == 0 && i + 1 < argc) {
+            unsigned long v = strtoul(argv[++i], NULL, 10);
+            if (v > 255ul) {
+                return -1;
+            }
+            opts->edge_thresh = (uint8_t)v;
+        } else if (strcmp(arg, "--vad-thresh") == 0 && i + 1 < argc) {
+            errno = 0;
+            char *end = NULL;
+            double v = strtod(argv[++i], &end);
+            if (errno != 0 || end == argv[i] || *end != '\0') {
+                return -1;
+            }
+            opts->vad_thresh = v;
+        } else if (strcmp(arg, "--frame-len") == 0 && i + 1 < argc) {
+            if (parse_size_arg(argv[++i], &opts->frame_len) != 0) {
+                return -1;
+            }
+        } else if (strcmp(arg, "--hop-len") == 0 && i + 1 < argc) {
+            if (parse_size_arg(argv[++i], &opts->hop_len) != 0) {
+                return -1;
+            }
+        } else {
+            return -1;
         }
     }
-    if (sense_pgm_write_p5("test_frame.pgm", &frame) != 0) {
-        sense_pgm_free(&frame);
-        fprintf(stderr, "pgm write failed\n");
-        return 1;
+    return 0;
+}
+
+static int load_wav_pcm16_mono(const char *path,
+                               sense_wav_info_t *info,
+                               int16_t **out_samples,
+                               size_t *out_count) {
+    FILE *fp = fopen(path, "rb");
+    if (!fp) {
+        return -1;
     }
-    sense_pgm_free(&frame);
+    uint8_t hdr[44];
+    if (fread(hdr, 1, sizeof(hdr), fp) != sizeof(hdr)) {
+        fclose(fp);
+        return -1;
+    }
+    if (sense_wav_parse_header(hdr, sizeof(hdr), info) != 0) {
+        fclose(fp);
+        return -1;
+    }
+    if (info->bits_per_sample != 16 || info->channels != 1) {
+        fclose(fp);
+        return -1;
+    }
+
+    size_t sample_count = (size_t)info->data_bytes / sizeof(int16_t);
+    if (sample_count == 0) {
+        fclose(fp);
+        return -1;
+    }
+    int16_t *samples = (int16_t *)calloc(sample_count, sizeof(int16_t));
+    if (!samples) {
+        fclose(fp);
+        return -1;
+    }
+    size_t read_n = fread(samples, sizeof(int16_t), sample_count, fp);
+    fclose(fp);
+    if (read_n != sample_count) {
+        free(samples);
+        return -1;
+    }
+    *out_samples = samples;
+    *out_count = sample_count;
+    return 0;
+}
+
+int main(int argc, char **argv) {
+    cli_opts_t opts;
+    int rc = parse_cli(argc, argv, &opts);
+    if (rc != 0) {
+        if (rc < 0) {
+            print_usage(argv[0]);
+            return 1;
+        }
+        return 0;
+    }
 
     sense_pgm_t loaded = {0};
-    if (sense_pgm_read_p5("test_frame.pgm", &loaded) != 0) {
-        fprintf(stderr, "pgm read failed\n");
-        return 1;
+    const char *temp_pgm = NULL;
+    if (opts.pgm_path) {
+        if (sense_pgm_read_p5(opts.pgm_path, &loaded) != 0) {
+            fprintf(stderr, "pgm read failed: %s\n", opts.pgm_path);
+            return 1;
+        }
+    } else {
+        sense_pgm_t frame = {0};
+        if (sense_pgm_alloc(&frame, 8, 8) != 0) {
+            fprintf(stderr, "alloc failed\n");
+            return 1;
+        }
+        for (int y = 0; y < frame.height; y++) {
+            for (int x = 4; x < frame.width; x++) {
+                frame.data[(size_t)y * (size_t)frame.width + (size_t)x] = 220;
+            }
+        }
+        temp_pgm = "test_frame.pgm";
+        if (sense_pgm_write_p5(temp_pgm, &frame) != 0) {
+            sense_pgm_free(&frame);
+            fprintf(stderr, "pgm write failed\n");
+            return 1;
+        }
+        sense_pgm_free(&frame);
+        if (sense_pgm_read_p5(temp_pgm, &loaded) != 0) {
+            fprintf(stderr, "pgm read failed\n");
+            return 1;
+        }
     }
-    double mean = sense_pgm_mean(&loaded);
 
+    double mean = sense_pgm_mean(&loaded);
     uint64_t hist[256] = {0};
     if (sense_pgm_histogram(&loaded, hist) != 0) {
         sense_pgm_free(&loaded);
@@ -57,7 +204,7 @@ int main(void) {
     double edge_mean = sense_pgm_mean(&edges);
 
     sense_pgm_t edge_mask = {0};
-    if (sense_pgm_threshold(&edges, &edge_mask, 128) != 0) {
+    if (sense_pgm_threshold(&edges, &edge_mask, opts.edge_thresh) != 0) {
         sense_pgm_free(&edges);
         sense_pgm_free(&blurred);
         sense_pgm_free(&loaded);
@@ -78,40 +225,60 @@ int main(void) {
     sense_pgm_free(&blurred);
     sense_pgm_free(&loaded);
 
-    uint8_t wav_hdr[44] = {0};
-    memcpy(wav_hdr + 0, "RIFF", 4);
-    wav_hdr[4] = 36;
-    memcpy(wav_hdr + 8, "WAVEfmt ", 8);
-    wav_hdr[16] = 16;
-    wav_hdr[20] = 1;
-    wav_hdr[22] = 1;
-    wav_hdr[24] = 0x80;
-    wav_hdr[25] = 0x3e;
-    wav_hdr[34] = 16;
-    memcpy(wav_hdr + 36, "data", 4);
-    wav_hdr[40] = 16;
-
     sense_wav_info_t wav = {0};
-    if (sense_wav_parse_header(wav_hdr, sizeof(wav_hdr), &wav) != 0) {
-        fprintf(stderr, "wav parse failed\n");
-        return 1;
+    int16_t *pcm_heap = NULL;
+    const int16_t *pcm = NULL;
+    size_t pcm_count = 0;
+
+    if (opts.wav_path) {
+        if (load_wav_pcm16_mono(opts.wav_path, &wav, &pcm_heap, &pcm_count) != 0) {
+            fprintf(stderr, "wav load failed: %s\n", opts.wav_path);
+            return 1;
+        }
+        pcm = pcm_heap;
+    } else {
+        static const int16_t demo_pcm[8] = {1000, -1000, 2000, -2000, 4000, -4000, 500, -500};
+        wav.sample_rate = 16000;
+        wav.channels = 1;
+        wav.bits_per_sample = 16;
+        wav.data_bytes = sizeof(demo_pcm);
+        pcm = demo_pcm;
+        pcm_count = 8;
     }
 
-    int16_t pcm[8] = {1000, -1000, 2000, -2000, 4000, -4000, 500, -500};
-    double rms = sense_audio_rms_i16(pcm, 8);
-
-    double energies[4] = {0};
-    size_t n_frames = 0;
-    if (sense_audio_frame_energy_i16(pcm, 8, 4, 2, energies, 4, &n_frames) != 0) {
-        fprintf(stderr, "framing failed\n");
-        return 1;
-    }
-
-    uint8_t vad_mask[4] = {0};
+    double rms = sense_audio_rms_i16(pcm, pcm_count);
+    size_t n_frames = sense_audio_frame_count(pcm_count, opts.frame_len, opts.hop_len);
+    double *energies = NULL;
+    uint8_t *vad_mask = NULL;
     size_t vad_active = 0;
-    if (sense_audio_vad_energy(energies, n_frames, 0.005, vad_mask, &vad_active) != 0) {
-        fprintf(stderr, "vad failed\n");
-        return 1;
+
+    if (n_frames > 0) {
+        energies = (double *)calloc(n_frames, sizeof(double));
+        vad_mask = (uint8_t *)calloc(n_frames, sizeof(uint8_t));
+        if (!energies || !vad_mask) {
+            free(energies);
+            free(vad_mask);
+            free(pcm_heap);
+            fprintf(stderr, "frame alloc failed\n");
+            return 1;
+        }
+        size_t out_frames = 0;
+        if (sense_audio_frame_energy_i16(pcm, pcm_count, opts.frame_len, opts.hop_len,
+                                         energies, n_frames, &out_frames) != 0) {
+            free(energies);
+            free(vad_mask);
+            free(pcm_heap);
+            fprintf(stderr, "framing failed\n");
+            return 1;
+        }
+        if (sense_audio_vad_energy(energies, out_frames, opts.vad_thresh,
+                                   vad_mask, &vad_active) != 0) {
+            free(energies);
+            free(vad_mask);
+            free(pcm_heap);
+            fprintf(stderr, "vad failed\n");
+            return 1;
+        }
     }
 
     sense_features_t feat = {
@@ -127,8 +294,11 @@ int main(void) {
         .frame_energies = energies
     };
 
-    if (sense_features_write_csv("sense_features.csv", &feat) != 0 ||
-        sense_features_write_json("sense_features.json", &feat) != 0) {
+    if (sense_features_write_csv(opts.csv_path, &feat) != 0 ||
+        sense_features_write_json(opts.json_path, &feat) != 0) {
+        free(energies);
+        free(vad_mask);
+        free(pcm_heap);
         fprintf(stderr, "export failed\n");
         return 1;
     }
@@ -137,5 +307,12 @@ int main(void) {
            mean, edge_mean,
            (unsigned long long)edge_on,
            wav.sample_rate, rms, n_frames, vad_active);
+
+    free(energies);
+    free(vad_mask);
+    free(pcm_heap);
+    if (temp_pgm) {
+        remove(temp_pgm);
+    }
     return 0;
 }
