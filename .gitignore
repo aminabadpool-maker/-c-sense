@@ -8,3 +8,4 @@ sense_asan
 *.log
 sense_features.csv
 sense_features.json
+sense_pi_neon
