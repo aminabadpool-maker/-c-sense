@@ -55,3 +55,34 @@ regression-guards: all
 	  fi; \
 	done; \
 	echo "REGRESSION_GUARDS: PASS"
+# --- Raspberry Pi / aarch64 NEON profile ---
+PI_CC ?= aarch64-linux-gnu-gcc
+PI_BASE_CFLAGS ?= -std=c11 -O3 -Wall -Wextra -Werror -Iinclude
+PI_NEON_CFLAGS ?= $(PI_BASE_CFLAGS) -march=armv8-a+simd -DSENSE_HAVE_NEON=1
+PI_LDFLAGS ?= -lm
+
+.PHONY: pi-neon pi-check
+pi-neon:
+	@set -euo pipefail; \
+	HOST_ARCH="$$(uname -m)"; \
+	CC_BIN="$(PI_CC)"; \
+	if [ "$$HOST_ARCH" = "aarch64" ] || [ "$$HOST_ARCH" = "arm64" ]; then \
+		CC_BIN="$${CC:-cc}"; \
+	elif ! command -v "$$CC_BIN" >/dev/null 2>&1; then \
+		echo "SKIP pi-neon: $$CC_BIN not found on $$HOST_ARCH" >&2; \
+		exit 0; \
+	fi; \
+	SRCS=""; \
+	for s in src/main.c src/vision.c src/audio.c src/export.c; do \
+		[ -f "$$s" ] && SRCS="$$SRCS $$s"; \
+	done; \
+	echo "BUILD pi-neon (arch=$$HOST_ARCH cc=$$CC_BIN)"; \
+	"$$CC_BIN" $(PI_NEON_CFLAGS) $$SRCS -o sense_pi_neon $(PI_LDFLAGS)
+
+pi-check: pi-neon
+	@set -euo pipefail; \
+	$(MAKE) -j"$$(nproc)" CFLAGS="-std=c11 -O3 -Wall -Wextra -Werror -Iinclude" >/dev/null; \
+	HOST_ARCH="$$(uname -m)"; \
+	if [ -x ./sense_pi_neon ] && { [ "$$HOST_ARCH" = "aarch64" ] || [ "$$HOST_ARCH" = "arm64" ]; }; then \
+		./sense_pi_neon --help >/dev/null; \
+	fi
