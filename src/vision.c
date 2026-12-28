@@ -116,6 +116,10 @@ int sense_pgm_read_p5(const char *path, sense_pgm_t *img) {
         fclose(fp);
         return -1;
     }
+    if (sense_pgm_check_file_dims(fp, w, h) != 0) {
+        fclose(fp);
+        return -1;
+    }
     sense_pgm_t tmp = {0};
     if (sense_pgm_alloc(&tmp, w, h) != 0) {
         fclose(fp);
