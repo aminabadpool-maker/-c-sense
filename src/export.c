@@ -1,6 +1,11 @@
 #include "sense.h"
 
+#include <math.h>
 #include <stdio.h>
+
+static double finite_or_zero(double v) {
+    return isfinite(v) ? v : 0.0;
+}
 
 int sense_features_write_csv(const char *path, const sense_features_t *feat) {
     if (!path || !feat) {
@@ -18,13 +23,13 @@ int sense_features_write_csv(const char *path, const sense_features_t *feat) {
     }
 
     if (fprintf(fp, "%.6f,%.6f,%llu,%u,%u,%u,%.6f,%zu,%zu,\"",
-                feat->pgm_mean,
-                feat->edge_mean,
+                finite_or_zero(feat->pgm_mean),
+                finite_or_zero(feat->edge_mean),
                 (unsigned long long)feat->edge_on,
                 feat->wav_sample_rate,
                 (unsigned)feat->wav_channels,
                 (unsigned)feat->wav_bits_per_sample,
-                feat->audio_rms,
+                finite_or_zero(feat->audio_rms),
                 feat->frame_count,
                 feat->vad_active_frames) < 0) {
         fclose(fp);
@@ -37,7 +42,7 @@ int sense_features_write_csv(const char *path, const sense_features_t *feat) {
                 fclose(fp);
                 return -1;
             }
-            if (fprintf(fp, "%.6f", feat->frame_energies[i]) < 0) {
+            if (fprintf(fp, "%.6f", finite_or_zero(feat->frame_energies[i])) < 0) {
                 fclose(fp);
                 return -1;
             }
@@ -79,13 +84,13 @@ int sense_features_write_json(const char *path, const sense_features_t *feat) {
                 "    \"frame_count\": %zu,\n"
                 "    \"vad_active_frames\": %zu,\n"
                 "    \"frame_energies\": [",
-                feat->pgm_mean,
-                feat->edge_mean,
+                finite_or_zero(feat->pgm_mean),
+                finite_or_zero(feat->edge_mean),
                 (unsigned long long)feat->edge_on,
                 feat->wav_sample_rate,
                 (unsigned)feat->wav_channels,
                 (unsigned)feat->wav_bits_per_sample,
-                feat->audio_rms,
+                finite_or_zero(feat->audio_rms),
                 feat->frame_count,
                 feat->vad_active_frames) < 0) {
         fclose(fp);
@@ -98,7 +103,7 @@ int sense_features_write_json(const char *path, const sense_features_t *feat) {
                 fclose(fp);
                 return -1;
             }
-            if (fprintf(fp, "%.6f", feat->frame_energies[i]) < 0) {
+            if (fprintf(fp, "%.6f", finite_or_zero(feat->frame_energies[i])) < 0) {
                 fclose(fp);
                 return -1;
             }

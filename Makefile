@@ -1,5 +1,6 @@
 CC ?= gcc
-CFLAGS := -std=c11 -O3 -Wall -Wextra -Werror -Iinclude
+CPPFLAGS += -Iinclude
+CFLAGS ?= -std=c11 -O3 -Wall -Wextra -Werror
 LDFLAGS := -lm
 
 SRCS := src/main.c src/vision.c src/audio.c src/export.c
@@ -14,13 +15,13 @@ $(TARGET): $(OBJS)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
 
 src/%.o: src/%.c include/sense.h
-	$(CC) $(CFLAGS) -c $< -o $@
+	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
 
 test: $(TARGET)
 	./$(TARGET)
 
 asan:
-	$(CC) -std=c11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -Iinclude $(SRCS) -o sense_asan $(LDFLAGS)
+	$(CC) $(CPPFLAGS) -std=c11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined $(SRCS) -o sense_asan $(LDFLAGS)
 	./sense_asan
 
 clean:
@@ -37,7 +38,7 @@ integration-test: all regression-guards
 .PHONY: regression-guards
 regression-guards: all
 	@set -eu; \
-	TMP_OUT="$$(mktemp -d "$${TMPDIR:-/tmp}/sense_reg.XXXXXX")"; \
+	TMP_OUT="$$(mktemp -d "$${TMPDIR:-$HOME/tmp}/sense_reg.XXXXXX")"; \
 	trap 'rm -rf "$$TMP_OUT"' EXIT; \
 	for args in "--pgm tests/fixtures/p5_huge_dim.pgm" "--pgm tests/fixtures/corrupt.pgm" "--wav tests/fixtures/empty.wav"; do \
 	  set +e; \
@@ -55,9 +56,10 @@ regression-guards: all
 	  fi; \
 	done; \
 	echo "REGRESSION_GUARDS: PASS"
+
 # --- Raspberry Pi / aarch64 NEON profile ---
 PI_CC ?= aarch64-linux-gnu-gcc
-PI_BASE_CFLAGS ?= -std=c11 -O3 -Wall -Wextra -Werror -Iinclude
+PI_BASE_CFLAGS ?= -std=c11 -O3 -Wall -Wextra -Werror
 PI_NEON_CFLAGS ?= $(PI_BASE_CFLAGS) -march=armv8-a+simd -DSENSE_HAVE_NEON=1
 PI_LDFLAGS ?= -lm
 
@@ -77,11 +79,11 @@ pi-neon:
 		[ -f "$$s" ] && SRCS="$$SRCS $$s"; \
 	done; \
 	echo "BUILD pi-neon (arch=$$HOST_ARCH cc=$$CC_BIN)"; \
-	"$$CC_BIN" $(PI_NEON_CFLAGS) $$SRCS -o sense_pi_neon $(PI_LDFLAGS)
+	"$$CC_BIN" $(CPPFLAGS) $(PI_NEON_CFLAGS) $$SRCS -o sense_pi_neon $(PI_LDFLAGS)
 
 pi-check: pi-neon
 	@set -euo pipefail; \
-	$(MAKE) -j"$$(nproc)" CFLAGS="-std=c11 -O3 -Wall -Wextra -Werror -Iinclude" >/dev/null; \
+	$(MAKE) -j"$$(nproc)" CFLAGS="-std=c11 -O3 -Wall -Wextra -Werror" >/dev/null; \
 	HOST_ARCH="$$(uname -m)"; \
 	if [ -x ./sense_pi_neon ] && { [ "$$HOST_ARCH" = "aarch64" ] || [ "$$HOST_ARCH" = "arm64" ]; }; then \
 		./sense_pi_neon --help >/dev/null; \

@@ -91,6 +91,31 @@ int sense_pgm_write_p5(const char *path, const sense_pgm_t *img) {
     return 0;
 }
 
+static int read_pgm_token(FILE *fp, char *buf, size_t cap) {
+    size_t n = 0;
+    int c;
+    for (;;) {
+        c = fgetc(fp);
+        if (c == EOF) return -1;
+        if (c == '#') {
+            while ((c = fgetc(fp)) != EOF && c != '\n') {}
+            continue;
+        }
+        if (c == ' ' || c == '\t' || c == '\r' || c == '\n') continue;
+        break;
+    }
+    while (c != EOF && c != '#' && c != ' ' && c != '\t' && c != '\r' && c != '\n') {
+        if (n + 1 >= cap) return -1;
+        buf[n++] = (char)c;
+        c = fgetc(fp);
+    }
+    if (c == '#') {
+        while ((c = fgetc(fp)) != EOF && c != '\n') {}
+    }
+    buf[n] = '\0';
+    return (n > 0) ? 0 : -1;
+}
+
 int sense_pgm_read_p5(const char *path, sense_pgm_t *img) {
     if (!path || !img) {
         return -1;
@@ -99,23 +124,24 @@ int sense_pgm_read_p5(const char *path, sense_pgm_t *img) {
     if (!fp) {
         return -1;
     }
-    char magic[4] = {0};
-    int w = 0;
-    int h = 0;
-    int maxval = 0;
-    if (fscanf(fp, "%3s %d %d %d", magic, &w, &h, &maxval) != 4) {
+    char tok[32];
+    if (read_pgm_token(fp, tok, sizeof(tok)) != 0 || strcmp(tok, "P5") != 0) {
         fclose(fp);
         return -1;
     }
-    if (strcmp(magic, "P5") != 0 || maxval <= 0 || maxval > 255) {
-        fclose(fp);
-        return -1;
-    }
-    int ch = fgetc(fp);
-    if (ch == EOF) {
-        fclose(fp);
-        return -1;
-    }
+    char *end = NULL;
+    long w_l = 0, h_l = 0, mv_l = 0;
+    if (read_pgm_token(fp, tok, sizeof(tok)) != 0) { fclose(fp); return -1; }
+    w_l = strtol(tok, &end, 10);
+    if (*tok == '\0' || *end != '\0' || w_l <= 0 || w_l > INT32_MAX) { fclose(fp); return -1; }
+    if (read_pgm_token(fp, tok, sizeof(tok)) != 0) { fclose(fp); return -1; }
+    h_l = strtol(tok, &end, 10);
+    if (*tok == '\0' || *end != '\0' || h_l <= 0 || h_l > INT32_MAX) { fclose(fp); return -1; }
+    if (read_pgm_token(fp, tok, sizeof(tok)) != 0) { fclose(fp); return -1; }
+    mv_l = strtol(tok, &end, 10);
+    if (*tok == '\0' || *end != '\0' || mv_l <= 0 || mv_l > 255) { fclose(fp); return -1; }
+    int w = (int)w_l;
+    int h = (int)h_l;
     if (sense_pgm_check_file_dims(fp, w, h) != 0) {
         fclose(fp);
         return -1;
