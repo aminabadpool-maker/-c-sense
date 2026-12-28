@@ -39,17 +39,17 @@ regression-guards: all
 	@set -eu; \
 	TMP_OUT="$$(mktemp -d "$${TMPDIR:-/tmp}/sense_reg.XXXXXX")"; \
 	trap 'rm -rf "$$TMP_OUT"' EXIT; \
-	for case_args in "--pgm tests/fixtures/p5_huge_dim.pgm" "--wav tests/fixtures/empty.wav"; do \
+	for args in "--pgm tests/fixtures/p5_huge_dim.pgm" "--pgm tests/fixtures/corrupt.pgm" "--wav tests/fixtures/empty.wav"; do \
 	  set +e; \
-	  ./sense $$case_args --csv "$$TMP_OUT/out.csv" --json "$$TMP_OUT/out.json" >"$$TMP_OUT/run.log" 2>&1; \
+	  ./sense $$args --csv "$$TMP_OUT/out.csv" --json "$$TMP_OUT/out.json" >"$$TMP_OUT/run.log" 2>&1; \
 	  rc=$$?; \
 	  set -e; \
 	  if [ "$$rc" -eq 0 ]; then \
-	    echo "FAIL: expected non-zero exit for $$case_args"; \
+	    echo "FAIL: expected non-zero exit for $$args"; \
 	    exit 1; \
 	  fi; \
 	  if grep -qE "ERROR: AddressSanitizer|runtime error:|FORTIFY:" "$$TMP_OUT/run.log"; then \
-	    echo "FAIL: sanitizer/fortify error for $$case_args"; \
+	    echo "FAIL: sanitizer/fortify error for $$args"; \
 	    cat "$$TMP_OUT/run.log"; \
 	    exit 1; \
 	  fi; \
