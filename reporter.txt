@@ -1,0 +1,44 @@
+# -c-sense Session & Hardening Report
+Generated (local): 2026-12-28 07:24:29 +0330
+Generated (UTC)  : 2026-12-28 03:54:29 UTC
+Repository       : /data/data/com.termux/files/home/-c-sense
+Branch           : main
+HEAD             : 84efe1c
+origin/main      : 84efe1c
+Score            : 8.6 / 10
+
+## 1. Git & Release Summary
+- 0f66a17 : build(pi): add aarch64 NEON profile targets to Makefile
+- 84efe1c : chore(gitignore): ignore sense_pi_neon build artifact (pushed to origin/main)
+- Release tag noted: v0.2.0
+- Working tree status at report time:
+?? reporter.txt
+
+## 2. Build & Parity Checks
+- Release build (-std=c11 -O3 -Wall -Wextra -Werror): PASS (80 ms in mega suite)
+- ASan+UBSan build (-O1 -g -Wall -Wextra -Werror -Wshadow -Wformat=2 -Wnull-dereference): PASS
+- make pi-check (aarch64 / NEON): PASS (~1386-1458 ms)
+- Binary output parity (sense vs sense_pi_neon): PASS (SHA-256 CSV match: 1d03c3f08290)
+
+## 3. Stress, Fuzz & I/O Results
+- CLI boundary sweep (0, -1, 256, nan, -nan, inf, -inf, 1e309, empty, hop<=0, frame<=0): PASS (0 fails)
+- smoke_fuzz.sh: PASS (400 iters, 4 jobs, asan=DONE, fails=0, 7829 ms)
+- pi_stress_bench.sh: PASS (fuzz=2000, soak=600, bad=0, avg=43.75ms, p95=45.40ms, p99=61.67ms, max=82.08ms)
+- Brutal stress v1: PASS (ADVERSARIAL_SAN_FAILS=0, CLI_REJECT_FAILS=0, fuzz=1200 bad=0, soak=400 bad=0, avg=48.49ms, max=96.83ms)
+- Brutal stress v2 (header-aware + bitflip + I/O traps): PASS on path traps & NEON parity; RLIMIT_DATA=64MB on ASan triggered ReserveShadowMemoryRange SIGABRT (-6) (test harness artifact, not a code bug)
+- Release RLIMIT_DATA sweep (sense & sense_pi_neon):
+  - 16MB, 32MB, 64MB: PASS (rc=0, csv_sha=2cbf8b9ce0)
+  - 8MB: rc=-6 (SIGABRT, "new failed to allocate 8 bytes" under allocator/runtime limit)
+
+## 4. Remaining Checklist Items
+- [ ] Add persistent negative fixtures to tests/ (corrupt.pgm, p5_huge_dim.pgm, empty.wav were not found in current tree)
+- [ ] Add setvbuf buffering in src/export.c to reduce small write() syscalls on Raspberry Pi SD cards and re-measure SOAK_IO
+
+## 5. Resume Notes (Offline Recovery)
+- Start from `git status --short` and `git log -n 5 --oneline --decorate`:
+84efe1c (HEAD -> main, origin/main) chore(gitignore): ignore sense_pi_neon build artifact
+0f66a17 build(pi): add aarch64 NEON profile targets to Makefile
+eb89842 harden(cli): validate thresh/vad/hop and add Pi stress bench
+5e8be9c test(ci): add timed smoke and fuzz script
+217b0d6 (tag: v0.2.0) perf(audio): guard WAV size before allocation in main.c
+- Re-run `make -j"$(nproc)" CFLAGS="-std=c11 -O3 -Wall -Wextra -Werror -Iinclude"` and `make pi-check` (remove `sense_pi_neon` if not keeping binary).
