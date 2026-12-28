@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <math.h>
 typedef struct {
     const char *pgm_path;
     const char *wav_path;
@@ -26,6 +27,9 @@ static void print_usage(const char *prog) {
 }
 
 static int parse_size_arg(const char *s, size_t *out) {
+    if (!s || !*s || !out || s[0] == '-' || strchr(s, '-') != NULL) {
+        return -1;
+    }
     if (!s || !*s || !out) {
         return -1;
     }
@@ -63,8 +67,16 @@ static int parse_cli(int argc, char **argv, cli_opts_t *opts) {
         } else if (strcmp(arg, "--json") == 0 && i + 1 < argc) {
             opts->json_path = argv[++i];
         } else if (strcmp(arg, "--thresh") == 0 && i + 1 < argc) {
-            unsigned long v = strtoul(argv[++i], NULL, 10);
-            if (v > 255ul) {
+            const char *val_s = argv[++i];
+            if (!val_s || !*val_s || strchr(val_s, '-') != NULL) {
+                fprintf(stderr, "error: invalid --thresh value\n");
+                return -1;
+            }
+            errno = 0;
+            char *end = NULL;
+            unsigned long v = strtoul(val_s, &end, 10);
+            if (errno != 0 || end == val_s || *end != '\0' || v == 0ul || v > 255ul) {
+                fprintf(stderr, "error: invalid --thresh value\n");
                 return -1;
             }
             opts->edge_thresh = (uint8_t)v;
@@ -87,6 +99,14 @@ static int parse_cli(int argc, char **argv, cli_opts_t *opts) {
         } else {
             return -1;
         }
+    }
+    if (opts->hop_len == 0) {
+        fprintf(stderr, "error: invalid --hop-len value\n");
+        return -1;
+    }
+    if (!isfinite(opts->vad_thresh) || opts->vad_thresh < 0.0) {
+        fprintf(stderr, "error: invalid --vad-thresh value\n");
+        return -1;
     }
     return 0;
 }
@@ -297,6 +317,10 @@ int main(int argc, char **argv) {
             free(vad_mask);
             free(pcm_heap);
             fprintf(stderr, "framing failed\n");
+            return 1;
+        }
+        if (!isfinite(opts.vad_thresh) || opts.vad_thresh < 0.0) {
+            fprintf(stderr, "error: invalid --vad-thresh value\n");
             return 1;
         }
         if (sense_audio_vad_energy(energies, out_frames, opts.vad_thresh,
