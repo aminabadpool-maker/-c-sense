@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "../include/sense_pgm_guard_fp.h"
 
 static int clamp_int(int v, int lo, int hi) {
     if (v < lo) {
@@ -26,6 +27,7 @@ static uint8_t clamp_u8_double(double v) {
 }
 
 int sense_pgm_alloc(sense_pgm_t *img, int width, int height) {
+    if (width <= 0 || height <= 0 || width > (int)SENSE_PGM_MAX_DIM || height > (int)SENSE_PGM_MAX_DIM) return -1;
     if (!img || width <= 0 || height <= 0) {
         return -1;
     }

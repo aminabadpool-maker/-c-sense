@@ -133,6 +133,7 @@ static int load_wav_pcm16_mono(const char *path,
 }
 
 int main(int argc, char **argv) {
+    int sense_exit_code = 0;
     cli_opts_t opts;
     int rc = parse_cli(argc, argv, &opts);
     if (rc != 0) {
@@ -148,6 +149,7 @@ int main(int argc, char **argv) {
     if (opts.pgm_path) {
         if (sense_pgm_read_p5(opts.pgm_path, &loaded) != 0) {
             fprintf(stderr, "pgm read failed: %s\n", opts.pgm_path);
+            sense_exit_code = 1;
             return 1;
         }
     } else {
@@ -233,6 +235,7 @@ int main(int argc, char **argv) {
     if (opts.wav_path) {
         if (load_wav_pcm16_mono(opts.wav_path, &wav, &pcm_heap, &pcm_count) != 0) {
             fprintf(stderr, "wav load failed: %s\n", opts.wav_path);
+            sense_exit_code = 1;
             return 1;
         }
         pcm = pcm_heap;
@@ -314,5 +317,5 @@ int main(int argc, char **argv) {
     if (temp_pgm) {
         remove(temp_pgm);
     }
-    return 0;
+    return sense_exit_code;
 }
