@@ -2,6 +2,8 @@
 
 #include <errno.h>
 #include <stdio.h>
+#include <limits.h>
+#include <sys/stat.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -116,7 +118,30 @@ static int load_wav_pcm16_mono(const char *path,
         fclose(fp);
         return -1;
     }
-    int16_t *samples = (int16_t *)calloc(sample_count, sizeof(int16_t));
+    /* SENSE_WAV_SIZE_GUARD */
+    struct stat st_wav;
+    if (fstat(fileno(fp), &st_wav) != 0 || st_wav.st_size <= (off_t)sizeof(hdr)) {
+        fclose(fp);
+        return -1;
+    }
+    size_t avail_bytes = (size_t)((uint64_t)st_wav.st_size - sizeof(hdr));
+    size_t avail_samples = avail_bytes / sizeof(int16_t);
+    if (sample_count == 0 || avail_samples == 0) {
+        fclose(fp);
+        return -1;
+    }
+    if (sample_count > avail_samples) {
+        sample_count = avail_samples;
+    }
+    if (sample_count > (SIZE_MAX / sizeof(int16_t))) {
+        fclose(fp);
+        return -1;
+    }
+    int16_t *samples = (int16_t *)malloc(sample_count * sizeof(int16_t));
+    if (!samples) {
+        fclose(fp);
+        return -1;
+    }
     if (!samples) {
         fclose(fp);
         return -1;
