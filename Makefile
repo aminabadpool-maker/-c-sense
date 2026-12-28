@@ -26,10 +26,32 @@ asan:
 clean:
 	rm -f $(OBJS) $(TARGET) sense_asan
 
-integration-test: all
+integration-test: all regression-guards
 	@BIN=""; \
 	for c in ./sense ./build/sense ./bin/sense; do \
 		if [ -x "$$c" ]; then BIN="$$c"; break; fi; \
 	done; \
 	if [ -z "$$BIN" ]; then echo "error: sense binary not found" >&2; exit 1; fi; \
 	bash tests/integration_cli.sh "$$BIN"
+
+.PHONY: regression-guards
+regression-guards: all
+	@set -eu; \
+	TMP_OUT="$$(mktemp -d "$${TMPDIR:-/tmp}/sense_reg.XXXXXX")"; \
+	trap 'rm -rf "$$TMP_OUT"' EXIT; \
+	for case_args in "--pgm tests/fixtures/p5_huge_dim.pgm" "--wav tests/fixtures/empty.wav"; do \
+	  set +e; \
+	  ./sense $$case_args --csv "$$TMP_OUT/out.csv" --json "$$TMP_OUT/out.json" >"$$TMP_OUT/run.log" 2>&1; \
+	  rc=$$?; \
+	  set -e; \
+	  if [ "$$rc" -eq 0 ]; then \
+	    echo "FAIL: expected non-zero exit for $$case_args"; \
+	    exit 1; \
+	  fi; \
+	  if grep -qE "ERROR: AddressSanitizer|runtime error:|FORTIFY:" "$$TMP_OUT/run.log"; then \
+	    echo "FAIL: sanitizer/fortify error for $$case_args"; \
+	    cat "$$TMP_OUT/run.log"; \
+	    exit 1; \
+	  fi; \
+	done; \
+	echo "REGRESSION_GUARDS: PASS"
