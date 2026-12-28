@@ -1,0 +1,24 @@
+=== REPO: /data/data/com.termux/files/home/-c-sense ===
+e08b0bc
+
+=== C SOURCES ===
+include/sense.h
+include/sense_pgm_guard_fp.h
+src/audio.c
+src/export.c
+src/main.c
+src/vision.c
+
+=== RISKY PATTERNS ===
+none
+
+=== BUILD & SANITIZERS ===
+cc -Iinclude -std=c11 -O2 -Wall -Wextra -Werror -c src/main.c -o src/main.o
+cc -Iinclude -std=c11 -O2 -Wall -Wextra -Werror -c src/vision.c -o src/vision.o
+cc -Iinclude -std=c11 -O2 -Wall -Wextra -Werror -c src/audio.c -o src/audio.o
+cc -Iinclude -std=c11 -O2 -Wall -Wextra -Werror -c src/export.c -o src/export.o
+cc -std=c11 -O2 -Wall -Wextra -Werror -o sense src/main.o src/vision.o src/audio.o src/export.o -lm
+cc -Iinclude -std=c11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined src/main.c src/vision.c src/audio.c src/export.c -o sense_asan -lm
+./sense_asan
+pgm_mean=110.0000 edge_mean=63.7500 edge_on=16 wav_hz=16000 rms=0.0703 frames=3 vad_active=2
+REGRESSION_GUARDS: PASS
