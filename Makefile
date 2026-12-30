@@ -38,7 +38,7 @@ integration-test: all regression-guards
 .PHONY: regression-guards
 regression-guards: all
 	@set -eu; \
-	TMP_OUT="$$(mktemp -d "$${TMPDIR:-$HOME/tmp}/sense_reg.XXXXXX")"; \
+	TMP_OUT="$$(mktemp -d "$${TMPDIR:-/tmp}/sense_reg.XXXXXX")"; \
 	trap 'rm -rf "$$TMP_OUT"' EXIT; \
 	for args in "--pgm tests/fixtures/p5_huge_dim.pgm" "--pgm tests/fixtures/corrupt.pgm" "--wav tests/fixtures/empty.wav"; do \
 	  set +e; \
